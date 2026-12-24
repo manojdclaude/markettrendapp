@@ -1,0 +1,28 @@
+DAILY END-OF-DAY PDF BY EMAIL, 8:00 PM INDIA TIME (your computer can be off)
+
+A. GMAIL APP PASSWORD (your normal password will not work)
+   1. Turn on 2-Step Verification:  https://myaccount.google.com/security
+   2. Create an app password:       https://myaccount.google.com/apppasswords
+   3. Copy the 16 letters. Do not share them in chat or put them in any file.
+
+B. GITHUB
+   1. Sign up at https://github.com (free).
+   2. New repository -> name it market-report -> choose PRIVATE -> tick "Add a README" -> Create.
+   3. Add file -> Upload files -> drag in report.py, data.py, video.py, requirements.txt -> Commit changes.
+   4. Add file -> Create new file. In the name box type exactly:  .github/workflows/report.yml
+      Open report.yml from this folder in Notepad, copy everything, paste it, and Commit changes.
+
+C. SECRETS
+   Settings -> Secrets and variables -> Actions -> New repository secret. Add:
+     GMAIL_ADDRESS        your Gmail address
+     GMAIL_APP_PASSWORD   the 16 letters from step A
+     REPORT_TO            where to send (optional; leave out to send to yourself; commas for several)
+
+D. TEST
+   Actions tab -> End of day market report -> Run workflow. Wait a few minutes.
+   Green tick: check your inbox (and Spam). Red cross: open the run and read the last lines.
+
+NOTES
+ - GitHub may start a scheduled run late, sometimes by a lot. It is not exact to the minute.
+ - On weekends and market holidays the report shows the last trading session.
+ - To stop: Actions tab -> End of day market report -> ... -> Disable workflow.

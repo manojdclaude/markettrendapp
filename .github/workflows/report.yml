@@ -1,0 +1,30 @@
+name: End of day market report
+
+on:
+  schedule:
+    - cron: "30 14 * * *"   # 14:30 UTC = 8:00 pm India time, every day
+  workflow_dispatch:          # adds the "Run workflow" button for testing
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v5   # keeps the FII/DII history between runs
+        with:
+          path: fii_dii_history.json
+          key: fii-${{ github.run_id }}
+          restore-keys: fii-
+      - run: pip install -r requirements.txt
+      - run: python report.py
+        env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          REPORT_TO: ${{ secrets.REPORT_TO }}
