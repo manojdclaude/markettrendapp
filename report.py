@@ -1,5 +1,5 @@
 """Makes the End of Day PDF and emails it. Options: --sample (made-up data), --no-send."""
-import json, os, smtplib, ssl, sys, datetime as dt
+import json, os, smtplib, ssl, sys, time, datetime as dt
 from email.message import EmailMessage
 from pathlib import Path
 import data, video
@@ -23,9 +23,43 @@ def make_pdf(sample):
     return out, d
 
 
+def login_details():
+    sender = os.environ.get("GMAIL_ADDRESS", "").strip()
+    password = "".join(os.environ.get("GMAIL_APP_PASSWORD", "").split())
+    # these messages never show the values themselves
+    if "@" not in sender:
+        sys.exit("SECRET PROBLEM: GMAIL_ADDRESS is missing or is not a full email address.")
+    if len(password) != 16 or not (password.isascii() and password.isalpha()):
+        sys.exit(f"SECRET PROBLEM: GMAIL_APP_PASSWORD should be 16 letters, but has {len(password)} characters "
+                 "or contains non-letters. Use a Google app password, not your normal password.")
+    return sender, password
+
+
+def deliver(message, sender, password):
+    ctx = ssl.create_default_context()
+    for attempt, port in enumerate((465, 587, 465, 587), 1):
+        try:
+            if port == 465:
+                server = smtplib.SMTP_SSL("smtp.gmail.com", port, context=ctx, timeout=120)
+            else:
+                server = smtplib.SMTP("smtp.gmail.com", port, timeout=120)
+            with server as s:
+                if port == 587:
+                    s.starttls(context=ctx)
+                s.login(sender, password)
+                s.send_message(message)
+            return
+        except smtplib.SMTPAuthenticationError as e:
+            sys.exit(f"GMAIL REFUSED THE SIGN-IN (code {e.smtp_code}). Create a new app password for the same "
+                     "account as GMAIL_ADDRESS and update the secret.")
+        except (smtplib.SMTPServerDisconnected, ConnectionError, TimeoutError) as e:
+            print(f"Attempt {attempt} on port {port} failed: {type(e).__name__}")
+            time.sleep(15 * attempt)
+    sys.exit("GMAIL CLOSED THE CONNECTION every time. Check both secrets, then create a new app password.")
+
+
 def send(pdf, d):
-    sender = os.environ["GMAIL_ADDRESS"].strip()
-    password = os.environ["GMAIL_APP_PASSWORD"].replace(" ", "")
+    sender, password = login_details()
     to = os.environ.get("REPORT_TO", "").strip() or sender
     latest = d["india"]["Nifty 50"]["date"]
     m = EmailMessage()
@@ -34,9 +68,7 @@ def send(pdf, d):
     m.set_content(f"Your report is attached. Latest NSE session in the data: {latest}.\n\n"
                   "Automated report, for information only. Not investment advice.")
     m.add_attachment(pdf.read_bytes(), maintype="application", subtype="pdf", filename=pdf.name)
-    with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=ssl.create_default_context(), timeout=120) as s:
-        s.login(sender, password)
-        s.send_message(m)
+    deliver(m, sender, password)
 
 
 if __name__ == "__main__":
